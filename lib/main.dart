@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
 import 'features/auth/logic/auth_provider.dart';
 import 'features/auth/presentation/login_screen.dart';
+import 'features/kanban/presentation/screens/board_list_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,28 +69,8 @@ class AuthGate extends ConsumerWidget {
       // Estado: datos recibidos
       data: (user) {
         if (user != null) {
-          // HAY usuario logueado → mostrar pantalla principal
-          // (Por ahora un placeholder, lo reemplazaremos con BoardScreen)
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Mis Tableros'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.logout),
-                  onPressed: () {
-                    ref.read(authNotifierProvider.notifier).signOut();
-                  },
-                ),
-              ],
-            ),
-            body: Center(
-              child: Text(
-                '¡Bienvenido, ${user.email}!\n\nAquí irá el tablero Kanban.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18),
-              ),
-            ),
-          );
+          // HAY usuario logueado → mostrar lista de tableros
+          return const BoardListScreen();
         } else {
           // NO hay usuario → mostrar Login
           return const LoginScreen();
