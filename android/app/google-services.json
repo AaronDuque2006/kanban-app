@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "731601922783",
+    "project_id": "kanbanapp-21ee4",
+    "storage_bucket": "kanbanapp-21ee4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:731601922783:android:9f0e66ee07ae2cf28f176a",
+        "android_client_info": {
+          "package_name": "com.example.kanban_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDV7wTxMjyF6IsEcq1kIVwkGeXHnXw3joU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
