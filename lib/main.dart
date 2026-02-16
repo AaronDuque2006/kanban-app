@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
+import 'core/theme/app_theme.dart';
 import 'features/auth/logic/auth_provider.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/kanban/presentation/screens/board_list_screen.dart';
@@ -30,8 +31,11 @@ class KanbanApp extends StatelessWidget {
     return MaterialApp(
       title: 'Kanban App',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
-      // AuthGate decide: ¿hay usuario logueado? → Tablero, ¿no? → Login
+      // Tema claro y oscuro desde nuestro archivo centralizado
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      // ThemeMode.system = sigue la preferencia del dispositivo
+      themeMode: ThemeMode.system,
       home: const AuthGate(),
     );
   }

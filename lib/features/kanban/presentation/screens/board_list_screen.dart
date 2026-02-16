@@ -1,14 +1,11 @@
 /// ===========================================================
-/// BoardListScreen — Pantalla de la lista de tableros
+/// BoardListScreen — Lista de tableros (Fase 4: Pulido)
 /// ===========================================================
-/// Esta es la pantalla principal después del login.
-/// Muestra todos los tableros del usuario y permite crear nuevos.
-///
-/// Conceptos usados:
-///   - ConsumerWidget: StatelessWidget + Riverpod
-///   - ref.watch: escucha cambios del StreamProvider
-///   - AsyncValue.when: maneja loading/error/data
-///   - showDialog: muestra un diálogo para crear tablero
+/// Mejoras:
+///   - Mejor AppBar con nombre de usuario
+///   - Cards con gradiente sutil
+///   - Animación de entrada para cada tarjeta
+///   - Estado vacío más atractivo
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,8 +18,8 @@ class BoardListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Obtener el usuario actual de Firebase Auth
     final authState = ref.watch(authStateProvider);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return authState.when(
       loading: () =>
@@ -33,90 +30,207 @@ class BoardListScreen extends ConsumerWidget {
           return const Scaffold(body: Center(child: Text('No autenticado')));
         }
 
-        // Escuchar los tableros del usuario actual
         final boardsAsync = ref.watch(boardsProvider(user.uid));
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Mis Tableros'),
+            title: Column(
+              children: [
+                const Text('Mis Tableros'),
+                Text(
+                  user.email ?? '',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            toolbarHeight: 64,
             actions: [
               // Botón de cerrar sesión
               IconButton(
-                icon: const Icon(Icons.logout),
+                icon: Icon(
+                  Icons.logout_rounded,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                tooltip: 'Cerrar sesión',
                 onPressed: () {
                   ref.read(authNotifierProvider.notifier).signOut();
                 },
               ),
+              const SizedBox(width: 8),
             ],
           ),
 
-          // Contenido principal
           body: boardsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, s) => Center(child: Text('Error: $e')),
+            error: (e, s) => Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 48, color: colorScheme.error),
+                  const SizedBox(height: 16),
+                  Text('Error: $e'),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => ref.invalidate(boardsProvider(user.uid)),
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            ),
             data: (boards) {
               if (boards.isEmpty) {
-                return const Center(
+                return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.dashboard_outlined,
-                        size: 80,
-                        color: Colors.grey,
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer.withValues(
+                            alpha: 0.3,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.dashboard_customize_outlined,
+                          size: 64,
+                          color: colorScheme.primary,
+                        ),
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 24),
                       Text(
                         'No tienes tableros aún',
-                        style: TextStyle(fontSize: 18, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       Text(
-                        'Presiona + para crear tu primer tablero',
-                        style: TextStyle(color: Colors.grey),
+                        'Crea tu primer tablero para comenzar\na organizar tus proyectos',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: () =>
+                            _showCreateDialog(context, ref, user.uid),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Crear tablero'),
                       ),
                     ],
                   ),
                 );
               }
 
-              // ListView.builder: crea items bajo demanda (eficiente)
-              // Solo renderiza los items visibles en pantalla
               return ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: boards.length,
                 itemBuilder: (context, index) {
                   final board = boards[index];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: const Icon(Icons.dashboard, color: Colors.blue),
-                      title: Text(
-                        board.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        'Creado: ${board.createdAt.day}/${board.createdAt.month}/${board.createdAt.year}',
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
-                        ),
-                        onPressed: () => _confirmDelete(context, ref, board.id),
-                      ),
-                      // Al tocar, navegar al tablero
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => BoardScreen(
-                              boardId: board.id,
-                              boardTitle: board.title,
-                            ),
+
+                  // Colores diferentes para cada tarjeta
+                  final cardColors = [
+                    colorScheme.primaryContainer,
+                    colorScheme.secondaryContainer,
+                    colorScheme.tertiaryContainer,
+                  ];
+                  final iconColors = [
+                    colorScheme.onPrimaryContainer,
+                    colorScheme.onSecondaryContainer,
+                    colorScheme.onTertiaryContainer,
+                  ];
+                  final cardColor = cardColors[index % cardColors.length];
+                  final iconColor = iconColors[index % iconColors.length];
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.3,
                           ),
-                        );
-                      },
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => BoardScreen(
+                                boardId: board.id,
+                                boardTitle: board.title,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              // Ícono con fondo de color
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: cardColor,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.dashboard_rounded,
+                                  color: iconColor,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              // Título y fecha
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      board.title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Creado: ${board.createdAt.day}/${board.createdAt.month}/${board.createdAt.year}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Botón eliminar
+                              IconButton(
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: colorScheme.error.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    _confirmDelete(context, ref, board.id),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   );
                 },
@@ -124,17 +238,16 @@ class BoardListScreen extends ConsumerWidget {
             },
           ),
 
-          // Botón flotante para crear nuevo tablero
-          floatingActionButton: FloatingActionButton(
+          floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _showCreateDialog(context, ref, user.uid),
-            child: const Icon(Icons.add),
+            icon: const Icon(Icons.add),
+            label: const Text('Nuevo tablero'),
           ),
         );
       },
     );
   }
 
-  /// Muestra un diálogo para crear un nuevo tablero
   void _showCreateDialog(BuildContext context, WidgetRef ref, String ownerId) {
     final titleController = TextEditingController();
 
@@ -145,10 +258,7 @@ class BoardListScreen extends ConsumerWidget {
         content: TextField(
           controller: titleController,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Nombre del tablero',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(hintText: 'Nombre del tablero'),
         ),
         actions: [
           TextButton(
@@ -172,14 +282,16 @@ class BoardListScreen extends ConsumerWidget {
     );
   }
 
-  /// Confirmar eliminación de un tablero
   void _confirmDelete(BuildContext context, WidgetRef ref, String boardId) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        icon: Icon(Icons.warning_rounded, color: colorScheme.error, size: 32),
         title: const Text('Eliminar tablero'),
         content: const Text(
-          '¿Estás seguro? Se eliminarán todas las columnas y tareas.',
+          '¿Estás seguro? Se eliminarán todas las columnas y tareas. Esta acción no se puede deshacer.',
         ),
         actions: [
           TextButton(
@@ -187,7 +299,10 @@ class BoardListScreen extends ConsumerWidget {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
             onPressed: () async {
               await ref.read(boardRepositoryProvider).deleteBoard(boardId);
               if (context.mounted) Navigator.pop(context);

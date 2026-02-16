@@ -199,4 +199,27 @@ class BoardRepository {
   Future<void> deleteTask(String taskId) async {
     await _firestore.collection('tasks').doc(taskId).delete();
   }
+
+  /// =========================================================
+  /// Reordenar tareas después de un drag & drop
+  /// =========================================================
+  /// ¿Qué pasa al arrastrar una tarea?
+  ///   1. La tarea puede cambiar de COLUMNA (ej: "Por Hacer" → "Terminado")
+  ///   2. La tarea cambia de POSICIÓN (ej: de posición 0 a posición 2)
+  ///   3. Las otras tareas de ambas columnas deben reordenarse
+  ///
+  /// ¿Por qué WriteBatch?
+  ///   Si actualizamos cada tarea individualmente, la UI puede
+  ///   "parpadear" con posiciones intermedias incorrectas.
+  ///   WriteBatch hace todo de una vez → la UI se actualiza una sola vez.
+  Future<void> reorderTasks(List<TaskModel> updatedTasks) async {
+    final batch = _firestore.batch();
+    for (final task in updatedTasks) {
+      batch.update(_firestore.collection('tasks').doc(task.id), {
+        'columnId': task.columnId,
+        'position': task.position,
+      });
+    }
+    await batch.commit();
+  }
 }
